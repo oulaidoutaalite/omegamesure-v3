@@ -236,30 +236,34 @@ export default async function CategoryPage({
       {/* ── Bandeau de categorie ──────────────────────────────────────────
           Marine, comme l'accueil et le pied de page : la teinte propre a chaque
           categorie servait de lavis a 6 % sur fond blanc — invisible a l'ecran,
-          et le bandeau ne se distinguait pas du reste de la page. */}
+          et le bandeau ne se distinguait pas du reste de la page.
+          ⚠️ Volontairement BAS : depuis le menu lateral, c'est la liste des
+          produits qui compte. Un bandeau de 260 px la repoussait sous la ligne
+          de flottaison sur un ecran portable. */}
       <section className="bande-sombre">
         <Container>
-          <div className="py-8 sm:py-10">
-            <nav className="mb-3 text-[12px] text-white/50">
+          <div className="py-4 sm:py-5">
+            <nav className="mb-1.5 text-[12px] text-white/50">
               <Link href={withLocale('/', locale)} className="transition hover:text-white">{tCommon('home')}</Link>
               <span className="mx-1.5">/</span>
               <span className="text-white/80">{catName}</span>
             </nav>
-            <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
               <div className="min-w-0">
-                <h1 className="text-2xl font-bold tracking-tight text-white sm:text-4xl">{catName}</h1>
-                {catDesc && <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-white/70">{catDesc}</p>}
+                <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{catName}</h1>
+                {catDesc && <p className="mt-1 max-w-3xl text-sm leading-relaxed text-white/70">{catDesc}</p>}
               </div>
               <Button
                 asChild
                 variant="outline"
+                size="sm"
                 className="shrink-0 border-white/30 bg-transparent uppercase tracking-wide text-white hover:bg-white hover:text-ink"
               >
                 <Link href={withLocale('/devis', locale)}>{tCta('requestQuote')}</Link>
               </Button>
             </div>
             {isMetrologie && (
-              <div className="mt-6 inline-flex items-start gap-2.5 border border-white/20 bg-white/5 p-4 text-sm text-white/80">
+              <div className="mt-3 inline-flex items-start gap-2.5 border border-white/20 bg-white/5 px-4 py-2.5 text-sm text-white/80">
                 <IconCircleCheck size={16} className="mt-0.5 shrink-0 text-cta-400" />
                 <span dangerouslySetInnerHTML={{ __html: t.raw('metrologyNotice') }} />
               </div>
