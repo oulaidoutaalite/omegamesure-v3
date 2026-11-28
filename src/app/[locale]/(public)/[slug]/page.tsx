@@ -279,13 +279,13 @@ export default async function CategoryPage({
           dans la colonne de gauche a partir de `lg`. Un seul `<details>` ne peut
           pas etre ferme sur telephone et ouvert sur ordinateur — son contenu
           replie echappe au CSS. L'arbre ne pese que quelques Ko. */}
-      <section className="py-8">
+      <section className="py-5">
         <Container>
-          <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
+          <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
             <aside className="hidden lg:block">
               <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
-                <SearchBar className="mb-4 bg-card" />
-                <h2 className="bg-cta px-5 py-4 text-lg font-bold text-white">{t('sidebarTitle')}</h2>
+                <SearchBar className="mb-3 bg-card" />
+                <h2 className="bg-cta px-4 py-2.5 text-base font-bold text-white">{t('sidebarTitle')}</h2>
                 {menu}
               </div>
             </aside>
@@ -302,12 +302,12 @@ export default async function CategoryPage({
             </details>
 
             <div className="min-w-0">
-              <header className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-4">
+              <header className="mb-3 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-2">
                 <div>
                   {activeTop && activeTop.slug !== selected?.slug && (
                     <p className="text-xs font-semibold uppercase tracking-widest text-ink">{activeTop.name}</p>
                   )}
-                  <h2 className="mt-1 text-2xl font-bold tracking-tight">{selected ? selected.name : t('productsHeading')}</h2>
+                  <h2 className="text-xl font-bold tracking-tight">{selected ? selected.name : t('productsHeading')}</h2>
                 </div>
                 {!isColumnConfigurator && products.length > 0 && (
                   <p className="text-xs text-muted-foreground">
@@ -326,7 +326,7 @@ export default async function CategoryPage({
                   </Button>
                 </div>
               ) : (
-                <ul className="space-y-5">
+                <ul className="space-y-3">
                   {products.map((p) => (
                     <li key={p.slug}><ProductRow data={p} locale={locale} /></li>
                   ))}

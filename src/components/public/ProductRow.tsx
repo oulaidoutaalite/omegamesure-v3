@@ -46,16 +46,16 @@ export async function ProductRow({ data, locale }: { data: ProductRowData; local
   const visibles = modeles.length > 8 ? [...modeles.slice(0, 8), '…'] : modeles
 
   return (
-    <article className="group grid gap-5 border border-border bg-card p-4 transition hover:border-cta/40 hover:shadow-card sm:grid-cols-[220px_1fr] sm:p-5">
+    <article className="group grid gap-4 border border-border bg-card p-3 transition hover:border-cta/40 hover:shadow-card sm:grid-cols-[170px_1fr] sm:p-4">
       {/* Sur telephone la photo garde une taille de vignette : en pleine largeur
           elle repoussait le nom et les caracteristiques sous l'ecran. */}
-      <Link href={href} className="relative mx-auto block aspect-square w-full max-w-[200px] overflow-hidden bg-white sm:max-w-none" tabIndex={-1} aria-hidden>
+      <Link href={href} className="relative mx-auto block aspect-square w-full max-w-[160px] overflow-hidden bg-white sm:max-w-none" tabIndex={-1} aria-hidden>
         {data.imageUrl ? (
           <ProductImage
             src={data.imageUrl}
             alt=""
             fill
-            sizes="(min-width: 640px) 220px, 100vw"
+            sizes="(min-width: 640px) 170px, 160px"
             className="object-contain p-2 transition duration-300 group-hover:scale-105"
           />
         ) : (
@@ -69,11 +69,11 @@ export async function ProductRow({ data, locale }: { data: ProductRowData; local
         {data.brand && (
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{data.brand}</p>
         )}
-        <h3 className="text-lg font-semibold leading-snug">
+        <h3 className="text-base font-semibold leading-tight">
           <Link href={href} className="transition hover:text-cta">{data.name}</Link>
         </h3>
         {visibles.length > 0 && (
-          <p className="mt-1 text-sm text-foreground/80">
+          <p className="mt-0.5 text-[13px] leading-snug text-foreground/80">
             <span className="text-muted-foreground">{t('modelLabel')} : </span>
             {/* Toute la liste en LTR, comme les valeurs chiffrees en dessous :
                 sinon, en arabe, les modeles se liraient de droite a gauche et
@@ -92,7 +92,7 @@ export async function ProductRow({ data, locale }: { data: ProductRowData; local
         )}
 
         {data.resume.lignes.length > 0 ? (
-          <dl className="mt-3 space-y-1 text-sm">
+          <dl className="mt-1.5 text-[13px] leading-snug">
             {data.resume.lignes.map((l, i) => (
               <div key={i} className="line-clamp-2">
                 <dt className="inline text-muted-foreground">{l.label} : </dt>
@@ -101,11 +101,12 @@ export async function ProductRow({ data, locale }: { data: ProductRowData; local
             ))}
           </dl>
         ) : data.shortDescription ? (
-          <p className="mt-3 line-clamp-3 text-sm text-muted-foreground">{data.shortDescription}</p>
+          <p className="mt-1.5 line-clamp-3 text-[13px] leading-snug text-muted-foreground">{data.shortDescription}</p>
         ) : null}
 
-        <div className="mt-auto flex flex-wrap items-center gap-3 pt-4">
+        <div className="mt-auto flex flex-wrap items-center gap-3 pt-2.5">
           <AddToQuoteButton
+            className="px-4 py-1.5"
             item={{ slug: data.slug, name: data.name, brand: data.brand, image: data.imageUrl }}
           />
           <Link

@@ -38,7 +38,7 @@ export function CategorySidebar({
             <details open={ouverte} className="group/cat">
               <summary
                 className={cn(
-                  'flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-[15px] font-semibold transition hover:text-cta [&::-webkit-details-marker]:hidden',
+                  'flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-semibold transition hover:text-cta [&::-webkit-details-marker]:hidden',
                   ouverte ? 'text-cta' : 'text-foreground/85',
                 )}
               >
@@ -47,19 +47,19 @@ export function CategorySidebar({
               </summary>
 
               {cat.tops.length > 0 && (
-                <ul className="border-t border-border py-2">
+                <ul className="border-t border-border py-1">
                   {cat.tops.map((tp) =>
                     tp.enfants.length ? (
                       <li key={tp.slug}>
                         <details open={ouverte && tp.slug === rubriqueActive} className="group/top">
-                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2 pe-5 ps-8 text-sm font-medium text-foreground/80 transition hover:text-cta [&::-webkit-details-marker]:hidden">
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-1 pe-4 ps-6 text-[13px] font-medium text-foreground/80 transition hover:text-cta [&::-webkit-details-marker]:hidden">
                             {tp.name}
                             <IconChevronDown size={14} className="shrink-0 text-ink-400 transition group-open/top:rotate-180" />
                           </summary>
                           <ul className="pb-1">
                             {tp.enfants.map((f) => (
                               <li key={f.slug}>
-                                <Lien feuille={f} active={ouverte && f.slug === feuilleActive} retrait="ps-9" />
+                                <Lien feuille={f} active={ouverte && f.slug === feuilleActive} retrait="ps-8" />
                               </li>
                             ))}
                           </ul>
@@ -67,7 +67,7 @@ export function CategorySidebar({
                       </li>
                     ) : (
                       <li key={tp.slug}>
-                        <Lien feuille={tp} active={ouverte && tp.slug === feuilleActive} retrait="ps-6" />
+                        <Lien feuille={tp} active={ouverte && tp.slug === feuilleActive} retrait="ps-5" />
                       </li>
                     ),
                   )}
@@ -88,14 +88,14 @@ function Lien({ feuille, active, retrait }: { feuille: SidebarLeaf; active: bool
       prefetch={false}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex items-start gap-2 py-2 pe-5 text-sm transition',
+        'flex items-start gap-2 py-1 pe-4 text-[13px] leading-snug transition',
         retrait,
         active ? 'font-semibold text-cta' : 'text-foreground/75 hover:text-cta',
       )}
     >
       {/* Puce dans le flux et non en `::before` positionne : elle suit ainsi
           le debut de ligne, a droite en arabe, sans calcul de decalage. */}
-      <span aria-hidden className="mt-[0.55rem] h-1 w-1 shrink-0 rounded-full bg-current opacity-50" />
+      <span aria-hidden className="mt-[0.45rem] h-1 w-1 shrink-0 rounded-full bg-current opacity-50" />
       {feuille.name}
     </Link>
   )
