@@ -1,4 +1,4 @@
 
 # Fichiers copies tels quels sur le serveur Linux : un script bash en CRLF
-# echoue des sa premiere ligne (`set -e`).
+# echoue des sa premiere ligne (`set -e\r`).
 deploy/** text eol=lf
