@@ -1,0 +1,16 @@
+#!/bin/bash
+# Deploie la derniere image de omegamesure-v3 et vide le cache nginx.
+# ⚠️ Le vidage est necessaire : les photos de public/ gardent le meme nom quand
+# on les remplace, nginx servirait l'ancienne pendant 7 jours.
+set -e
+cd /opt/omegamesure-v3
+docker compose pull -q
+docker compose up -d
+for i in $(seq 1 30); do
+  [ "$(docker inspect -f '{{.State.Health.Status}}' omegamesure-v3 2>/dev/null)" = healthy ] && break
+  sleep 2
+done
+docker inspect -f 'conteneur : {{.State.Health.Status}}' omegamesure-v3
+find /var/cache/nginx/omx -type f -delete
+echo "cache nginx vide"
+docker image prune -f >/dev/null

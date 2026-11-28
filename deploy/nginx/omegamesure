@@ -1,0 +1,228 @@
+# omegamesure.com — nginx devant le conteneur Next (127.0.0.1:3002).
+#
+# Reecrit le 28/11/2026. Trois corrections par rapport a la version heritee de v2 :
+#  1. La limite de debit (60 requetes/MINUTE, marge 20) s'appliquait a TOUT, photos
+#     et scripts compris. Une seule page vue en declenche ~50 en une seconde : le
+#     proprietaire du site lui-meme recevait 600 a 1 400 reponses 503 par jour —
+#     images manquantes, navigation qui cale. Les fichiers statiques n'ont plus de
+#     limite, et celle des pages passe a 20 requetes/SECONDE.
+#  2. Les photos produit partaient avec `Cache-Control: max-age=0` : le navigateur
+#     les redemandait a chaque page. Elles sont gardees 7 jours.
+#  3. Un `add_header` dans un bloc `location` annule TOUS ceux du bloc `server` :
+#     HSTS ne partait plus sur les pages. Chaque bloc inclut desormais le sien.
+
+# Compression faite par nginx, pour TOUS les types texte — y compris
+# `text/x-component`, le format des navigations de Next (RSC), absent de la liste
+# par defaut. Next ne compresse plus lui-meme (voir `Accept-Encoding` dans
+# omx-proxy.conf) : sinon l'objet garde en cache dependait de l'encodage accepte
+# par le PREMIER visiteur, et un robot sans gzip remplissait le cache pour tous.
+gzip_types text/plain text/css text/xml application/javascript application/json
+           application/xml text/x-component image/svg+xml application/manifest+json;
+gzip_proxied any;
+gzip_vary on;
+gzip_comp_level 5;
+gzip_min_length 1024;
+
+# Cache de pages et de fichiers devant Next.
+# `inactive` purge ce qui n'est plus demande ; `max_size` borne le disque.
+proxy_cache_path /var/cache/nginx/omx levels=1:2 keys_zone=omx:32m
+                 max_size=2g inactive=7d use_temp_path=off;
+
+# Une page d'admin ou une session connectee ne doit JAMAIS etre servie depuis le
+# cache. On calcule un drapeau plutot que de dupliquer les conditions.
+map $http_cookie $omx_session {
+    default            0;
+    "~*next-auth"      1;
+    "~*__Secure-next"  1;
+}
+
+# L'optimiseur d'images de Next rend de l'AVIF ou du WebP selon ce qu'annonce le
+# navigateur. Comme on ignore `Vary`, le format doit entrer dans la clef de cache,
+# sinon un navigateur sans AVIF recevrait de l'AVIF.
+map $http_accept $omx_format_image {
+    default         autre;
+    "~image/avif"   avif;
+    "~image/webp"   webp;
+}
+
+limit_req_zone $binary_remote_addr zone=login:10m rate=5r/m;
+limit_req_zone $binary_remote_addr zone=api_general:10m rate=100r/m;
+# Pages seulement. 20/s laisse passer n'importe quel visiteur (prechargements de
+# Next compris) et freine encore un robot qui aspire le site.
+limit_req_zone $binary_remote_addr zone=pages:10m rate=20r/s;
+limit_req_status 429;
+
+# HTTP -> HTTPS
+server {
+    listen 80;
+    server_name omegamesure.com www.omegamesure.com api.omegamesure.com;
+
+    # Le defi HTTP-01 de Let's Encrypt doit passer EN CLAIR : sans cette
+    # exception, la redirection ci-dessous l'envoie vers un HTTPS dont le
+    # certificat est justement celui qu'on cherche a renouveler.
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type "text/plain";
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# Root domain -> www redirect (HTTPS)
+server {
+    listen 443 ssl http2;
+    server_name omegamesure.com;
+
+    ssl_certificate /etc/letsencrypt/live/www.omegamesure.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/www.omegamesure.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    include snippets/omx-hsts.conf;
+
+    return 301 https://www.omegamesure.com$request_uri;
+}
+
+# Frontend: www.omegamesure.com
+server {
+    listen 443 ssl http2;
+    server_name www.omegamesure.com;
+
+    ssl_certificate /etc/letsencrypt/live/www.omegamesure.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/www.omegamesure.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    # X-Frame-Options, nosniff et Referrer-Policy sont poses par Next lui-meme
+    # (next.config.mjs, `headers()`), sur toutes ses reponses. Seul HSTS revient
+    # a nginx.
+    include snippets/omx-hsts.conf;
+
+    client_max_body_size 11M;
+    location ~ /\. { deny all; }
+
+    location /admin {
+        include snippets/omx-hsts.conf;
+        add_header X-Robots-Tag "noindex, nofollow, noarchive" always;
+        include snippets/omx-proxy.conf;
+    }
+
+    # L'admin et les routes applicatives restent intouchees : authentification,
+    # formulaires et actions serveur n'ont rien a faire dans un cache.
+    location /api/ {
+        include snippets/omx-hsts.conf;
+        include snippets/omx-proxy.conf;
+    }
+
+    # --- Fichiers statiques : jamais limites, gardes longtemps -------------
+    # Scripts et CSS de Next : leur nom contient une empreinte du contenu, ils ne
+    # changent donc jamais. Next annonce deja `immutable` ; nginx les garde aussi.
+    location ^~ /_next/static/ {
+        include snippets/omx-hsts.conf;
+        add_header X-Cache $upstream_cache_status always;
+        include snippets/omx-proxy.conf;
+        proxy_cache omx;
+        proxy_cache_key "$scheme$host$request_uri";
+        proxy_cache_valid 200 30d;
+        proxy_ignore_headers Set-Cookie;
+        proxy_hide_header Set-Cookie;
+    }
+
+    # Photos produit, vignettes de categories, logo. ⚠️ Leur nom NE change PAS
+    # quand on remplace une photo : apres un deploiement qui en modifie, vider le
+    # cache nginx (`omx-deployer` le fait). Le navigateur, lui, les garde 7 jours.
+    location ~* ^/(produits|categories|uploads)/[^/]+\.(webp|png|jpe?g|avif|gif|svg)$ {
+        include snippets/omx-photos.conf;
+    }
+    location ~* ^/(logo-omega\.png|favicon\.ico|icon\.png|apple-icon\.png)$ {
+        include snippets/omx-photos.conf;
+    }
+
+    # Optimiseur d'images de Next (logo, images distantes).
+    location ^~ /_next/image {
+        include snippets/omx-hsts.conf;
+        add_header X-Cache $upstream_cache_status always;
+        include snippets/omx-proxy.conf;
+        proxy_cache omx;
+        proxy_cache_key "$scheme$host$request_uri$omx_format_image";
+        proxy_cache_valid 200 30d;
+        proxy_cache_valid 400 404 402 1m;
+        proxy_ignore_headers Set-Cookie;
+        proxy_hide_header Set-Cookie;
+    }
+
+    # --- Pages --------------------------------------------------------------
+    location / {
+        limit_req zone=pages burst=200 nodelay;
+        include snippets/omx-hsts.conf;
+        add_header X-Cache $upstream_cache_status always;
+        include snippets/omx-proxy.conf;
+
+        proxy_cache omx;
+        # La locale est dans le chemin (/en/, /ar/), le francais est l'URL nue :
+        # la clef n'a donc pas besoin du cookie NEXT_LOCALE. Les requetes de
+        # navigation de Next (RSC) portent un parametre `_rsc` calcule a partir
+        # de leurs en-tetes : elles ont donc leur propre entree.
+        proxy_cache_key "$scheme$request_method$host$request_uri";
+        proxy_cache_valid 200 301 302 5m;
+        proxy_cache_valid 404 1m;
+
+        # Next annonce `private, no-store` sur toute page rendue dynamiquement,
+        # et pose un cookie NEXT_LOCALE purement informatif. Sans ces deux
+        # lignes nginx refuserait de garder quoi que ce soit.
+        proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+        proxy_hide_header Set-Cookie;
+
+        # Le visiteur ne doit jamais attendre la regeneration : on sert la
+        # version perimee pendant que nginx va chercher la neuve en fond.
+        proxy_cache_background_update on;
+        proxy_cache_use_stale updating error timeout invalid_header http_500 http_502 http_503 http_504;
+        # Dix requetes simultanees sur une page froide ne declenchent qu'un seul
+        # rendu — c'est ce qui evite l'effondrement au moment de l'expiration.
+        proxy_cache_lock on;
+        proxy_cache_lock_timeout 20s;
+
+        # Jamais pour une session connectee, jamais sur demande explicite.
+        proxy_cache_bypass $omx_session $arg_nocache;
+        proxy_no_cache     $omx_session;
+    }
+}
+
+# API: api.omegamesure.com
+# ⚠️ Rien n'ecoute sur le port 4000 depuis l'abandon de v2 : ce bloc rend 502.
+server {
+    listen 443 ssl http2;
+    server_name api.omegamesure.com;
+
+    ssl_certificate /etc/letsencrypt/live/www.omegamesure.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/www.omegamesure.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    location ~ ^/api/auth/(login|refresh) {
+        limit_req zone=login burst=2 nodelay;
+        proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        limit_req zone=api_general burst=30 nodelay;
+        proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    client_max_body_size 11M;
+    location ~ /\. { deny all; }
+}
