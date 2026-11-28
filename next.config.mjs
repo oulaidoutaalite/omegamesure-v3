@@ -75,10 +75,26 @@ const nextConfig = {
   },
 
   async redirects() {
+    // testo Saveris 2 n'est plus commercialise : chaque modele a pour successeur
+    // direct un testo 162 (meme lettre, meme capteur). Les fiches Saveris 2 sont
+    // depubliees ; leurs adresses — liens externes, favoris, moteurs de
+    // recherche — menent au modele qui les remplace plutot qu'a une page 404.
+    const saveris2 = {
+      'testo-saveris-2-t1': 'testo-162-t1',
+      'testo-saveris-2-t2': 'testo-162-t2',
+      'testo-saveris-2-t3': 'testo-162-t3',
+      'testo-saveris-2-h1': 'testo-162-h1',
+      'testo-saveris-2-h2': 'testo-162-h2',
+      'testo-saveris-2': 'testo-162-kit-pour-refrigerateurs-kit-pour-la-surveillance-de-la-temperature-au-refrigerateur',
+    }
     return [
       // The biomedical category used to live at the placeholder slug /biom.
       // Redirect any old link/bookmark to its real page.
       { source: '/biom', destination: '/equipements-biomedical', permanent: true },
+      ...Object.entries(saveris2).flatMap(([ancien, nouveau]) => [
+        { source: `/produits/${ancien}`, destination: `/produits/${nouveau}`, permanent: true },
+        { source: `/:locale(en|ar)/produits/${ancien}`, destination: `/:locale/produits/${nouveau}`, permanent: true },
+      ]),
     ]
   },
 
