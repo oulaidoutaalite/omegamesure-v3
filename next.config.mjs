@@ -48,6 +48,18 @@ const nextConfig = {
   },
 
   experimental: {
+    // Duree pendant laquelle le NAVIGATEUR reutilise une page deja visitee lors
+    // d'une navigation (retour arriere, re-clic sur une categorie), sans rien
+    // redemander au serveur. Le defaut de Next 14 est de 30 s pour les pages
+    // dynamiques — et toutes le sont ici (voir le layout racine).
+    // ⚠️ Les deux caches s'additionnent : nginx garde une page 5 minutes, le
+    // navigateur 3. Au pire, une modification faite dans l'admin met donc
+    // 8 minutes a apparaitre chez un visiteur deja present sur le site. Un
+    // rechargement de la page (F5) vide ce cache-ci.
+    staleTimes: {
+      dynamic: 180,
+      static: 300,
+    },
     serverActions: {
       bodySizeLimit: '8mb', // file uploads via server actions
       // Explicitly allow the production hostnames so Server Actions are not
