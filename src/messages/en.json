@@ -53,6 +53,7 @@
     "supportLead": "Our technical team will guide you on choosing an instrument, its accessories and its commissioning."
   },
   "category": {
+    "sidebarTitle": "Product categories",
     "subCategoriesTitle": "Sub-categories",
     "productsHeading": "Available products",
     "selection": "Selection",
@@ -68,6 +69,7 @@
     "productCountLabel": "{n, plural, one {1 product} other {# products}}"
   },
   "product": {
+    "modelLabel": "Model",
     "from": "From",
     "onRequest": "Price on request",
     "shippingNote": "Excl. tax · Shipping & install quoted separately",

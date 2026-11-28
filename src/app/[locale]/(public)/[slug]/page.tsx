@@ -1,17 +1,20 @@
-import { IconCircleCheck } from '@tabler/icons-react'
+import { IconChevronDown, IconCircleCheck } from '@tabler/icons-react'
 import { type Metadata } from 'next'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
+import { CategorySidebar, type SidebarCategory } from '@/components/public/CategorySidebar'
 import { ColumnConfigurator } from '@/components/public/ColumnConfigurator'
 import { Container } from '@/components/public/Container'
 import { JsonLd } from '@/components/public/JsonLd'
-import { ProductCard, type ProductCardData } from '@/components/public/ProductCard'
+import { ProductRow, type ProductRowData } from '@/components/public/ProductRow'
+import { SearchBar } from '@/components/public/SearchBar'
 import { Button } from '@/components/ui/button'
 import { defaultLocale, type Locale } from '@/i18n'
 import { db } from '@/lib/db'
 import { pickLocaleField, type TranslationsJson } from '@/lib/i18n-helpers'
+import { resumeSpecs } from '@/lib/spec-resume'
 import { breadcrumbSchema, graph, itemListSchema } from '@/lib/schema-org'
 import { buildAlternates, buildSocial } from '@/lib/seo'
 
@@ -58,6 +61,11 @@ export async function generateMetadata({
   }
 }
 
+// Ces categories proposent des PRESTATIONS ou un configurateur, pas un catalogue fige :
+// leurs sous-categories sont volontairement sans produit et doivent rester selectionnables,
+// sinon la structure de l'offre n'apparait nulle part sur le site.
+const QUOTE_ONLY = ['consommables', 'colonnes-chromatographie', 'metrologie', 'qualification-validation', 'consulting']
+
 export default async function CategoryPage({
   params,
   searchParams,
@@ -69,45 +77,111 @@ export default async function CategoryPage({
   const { sub: subParam } = await searchParams
   setRequestLocale(locale)
 
-  const productSelect = {
-    id: true, name: true, slug: true, shortDescription: true,
-    brand: true, model: true, price: true, currency: true, images: true,
-    translations: true,
-  } as const
-
-  const [category, t, tCta, tCommon] = await Promise.all([
-    db.category.findFirst({
-      where: { slug, isPublished: true },
-      include: {
+  // ⚠️ L'arbre de TOUT le catalogue (10 familles, ~370 sous-categories) en une
+  // requete, avec le seul NOMBRE de produits de chaque sous-categorie : il sert
+  // au menu lateral et au choix de la sous-categorie ouverte. Les produits eux-
+  // memes ne sont lus qu'ensuite, et pour la seule sous-categorie affichee —
+  // l'ancienne page chargeait tous ceux de la famille (plus d'un millier pour
+  // « Instruments de mesure ») pour n'en montrer qu'une pastille.
+  const [familles, sansSousCat, t, tCta, tCommon] = await Promise.all([
+    db.category.findMany({
+      where: { isPublished: true },
+      orderBy: { order: 'asc' },
+      select: {
+        id: true, slug: true, name: true, description: true, color: true, translations: true,
         subCategories: {
           where: { isPublished: true },
           orderBy: { order: 'asc' },
           select: {
-            id: true, name: true, slug: true, description: true,
-            parentId: true, isAutresSlot: true, translations: true,
-            products: {
-              where: { isPublished: true },
-              orderBy: [{ isFeatured: 'desc' }, { name: 'asc' }],
-              select: productSelect,
-            },
+            id: true, slug: true, name: true, parentId: true, translations: true,
+            _count: { select: { products: { where: { isPublished: true } } } },
           },
         },
       },
+    }),
+    db.product.groupBy({
+      by: ['categoryId'],
+      where: { isPublished: true, subCategoryId: null },
+      _count: { _all: true },
     }),
     getTranslations({ locale, namespace: 'category' }),
     getTranslations({ locale, namespace: 'cta' }),
     getTranslations({ locale, namespace: 'breadcrumb' }),
   ])
+  const category = familles.find((f) => f.slug === slug)
   if (!category) notFound()
 
   const catTr = category.translations as TranslationsJson
   const catName = pickLocaleField(category.name, catTr, 'name', locale)
   const catDesc = pickLocaleField(category.description, catTr, 'description', locale)
 
-  const toCard = (p: {
-    name: string; slug: string; shortDescription: string | null; brand: string | null
-    model: string | null; price: unknown; currency: string; images: unknown; translations: unknown
-  }): ProductCardData => {
+  // ── Arbre d'une famille : rubriques (parentId === null) puis types ─────────
+  // Les feuilles portent les produits ; une rubrique a enfants les regroupe.
+  // Memes regles que l'ancienne rangee de pastilles : un type vide disparait,
+  // sauf dans les familles de prestations.
+  type Leaf = { id: string | null; slug: string; name: string; count: number }
+  type Top = Leaf & { children: Leaf[] }
+  const construire = (f: (typeof familles)[number]): Top[] => {
+    const subs = f.subCategories.map((s) => ({
+      id: s.id, slug: s.slug, parentId: s.parentId,
+      name: pickLocaleField(s.name, s.translations as TranslationsJson, 'name', locale),
+      count: s._count.products,
+    }))
+    const quoteOnly = QUOTE_ONLY.includes(f.slug)
+    const tops: Top[] = []
+    for (const s of subs.filter((x) => !x.parentId)) {
+      const kids = subs.filter((k) => k.parentId === s.id && k.count > 0)
+        .map((k) => ({ id: k.id, slug: k.slug, name: k.name, count: k.count }))
+      if (kids.length) {
+        tops.push({ id: s.id, slug: s.slug, name: s.name, count: kids.reduce((n, k) => n + k.count, 0), children: kids })
+      } else if (s.count || quoteOnly) {
+        tops.push({ id: s.id, slug: s.slug, name: s.name, count: s.count, children: [] })
+      }
+    }
+    const orphelins = sansSousCat.find((g) => g.categoryId === f.id)?._count._all ?? 0
+    if (orphelins) tops.push({ id: null, slug: 'autres', name: t('autresBadge'), count: orphelins, children: [] })
+    return tops
+  }
+
+  const tops = construire(category)
+  const allLeaves: Leaf[] = tops.flatMap((tp) => (tp.children.length ? tp.children : [tp]))
+  // Sans ?sub=, on ouvre sur la premiere sous-categorie QUI A des produits : sinon une categorie
+  // bien fournie peut s'ouvrir sur une feuille vide et afficher « aucun produit ».
+  const selected =
+    allLeaves.find((g) => g.slug === subParam) ??
+    allLeaves.find((g) => g.count > 0) ??
+    allLeaves[0]
+  const activeTop =
+    tops.find((tp) => tp.children.some((k) => k.slug === selected?.slug)) ??
+    tops.find((tp) => tp.slug === selected?.slug)
+
+  const href = (famille: string, feuille: string) => `${withLocale(`/${famille}`, locale)}?sub=${feuille}`
+  const arbre: SidebarCategory[] = familles
+    .map((f) => ({
+      slug: f.slug,
+      name: pickLocaleField(f.name, f.translations as TranslationsJson, 'name', locale),
+      tops: construire(f).map((tp) => ({
+        slug: tp.slug,
+        name: tp.name,
+        href: href(f.slug, tp.slug),
+        enfants: tp.children.map((k) => ({ slug: k.slug, name: k.name, href: href(f.slug, k.slug) })),
+      })),
+    }))
+    .filter((f) => f.tops.length > 0 || f.slug === category.slug)
+
+  const rows = selected && selected.count > 0
+    ? await db.product.findMany({
+        where: selected.id
+          ? { subCategoryId: selected.id, isPublished: true }
+          : { categoryId: category.id, subCategoryId: null, isPublished: true },
+        orderBy: [{ isFeatured: 'desc' }, { name: 'asc' }],
+        select: {
+          name: true, slug: true, shortDescription: true, brand: true, model: true,
+          price: true, currency: true, images: true, translations: true, specs: true,
+        },
+      })
+    : []
+  const products: ProductRowData[] = rows.map((p) => {
     const imgs = Array.isArray(p.images) ? (p.images as unknown as ImageJson[]) : []
     const primary = imgs.find((i) => i.isPrimary) ?? imgs[0]
     const ptr = p.translations as TranslationsJson
@@ -120,72 +194,20 @@ export default async function CategoryPage({
       price: p.price ? Number(p.price) : null,
       currency: p.currency,
       imageUrl: primary?.url ?? null,
-      categoryColor: category.color,
+      resume: resumeSpecs(p.specs, locale),
     }
-  }
-
-  // ── Build a (possibly 2-level) sub-category tree ──────────────────────────
-  // Leaves hold products; umbrellas (parentId === null with children) group leaves.
-  // Categories without any parent/child links keep the previous flat behaviour.
-  type Leaf = { slug: string; isAutresSlot: boolean; name: string; products: ProductCardData[] }
-  type Top = { slug: string; name: string; count: number; children: Leaf[]; leaf?: Leaf }
-
-  const subs = category.subCategories.map((s) => ({
-    id: s.id, slug: s.slug, parentId: s.parentId, isAutresSlot: s.isAutresSlot,
-    name: pickLocaleField(s.name, s.translations as TranslationsJson, 'name', locale),
-    products: s.products.map(toCard),
-  }))
-  const childrenOf = (pid: string) => subs.filter((x) => x.parentId === pid)
-
-  const ungroupedRows = await db.product.findMany({
-    where: { categoryId: category.id, isPublished: true, subCategoryId: null },
-    orderBy: [{ isFeatured: 'desc' }, { name: 'asc' }],
-    select: productSelect,
   })
-  const ungrouped = ungroupedRows.map(toCard)
 
-  // Ces catégories proposent des PRESTATIONS ou un configurateur, pas un catalogue figé :
-  // leurs sous-catégories sont volontairement sans produit et doivent rester sélectionnables,
-  // sinon la structure de l'offre n'apparaît nulle part sur le site.
-  const quoteOnly = ['consommables', 'colonnes-chromatographie', 'metrologie', 'qualification-validation', 'consulting'].includes(category.slug)
-
-  const tops: Top[] = []
-  for (const s of subs.filter((x) => !x.parentId)) {
-    const kids = childrenOf(s.id).filter((k) => k.products.length > 0)
-      .map((k) => ({ slug: k.slug, isAutresSlot: k.isAutresSlot, name: k.name, products: k.products }))
-    if (kids.length) {
-      tops.push({ slug: s.slug, name: s.name, count: kids.reduce((n, k) => n + k.products.length, 0), children: kids })
-    } else if (s.products.length || quoteOnly) {
-      tops.push({ slug: s.slug, name: s.name, count: s.products.length, children: [], leaf: { slug: s.slug, isAutresSlot: s.isAutresSlot, name: s.name, products: s.products } })
-    }
-  }
-  if (ungrouped.length) {
-    const leaf = { slug: 'autres', isAutresSlot: true, name: t('autresBadge'), products: ungrouped }
-    tops.push({ slug: 'autres', name: leaf.name, count: ungrouped.length, children: [], leaf })
-  }
-
-  const allLeaves: Leaf[] = tops.flatMap((tp) => (tp.children.length ? tp.children : tp.leaf ? [tp.leaf] : []))
-  // Sans ?sub=, on ouvre sur la première sous-catégorie QUI A des produits : sinon une catégorie
-  // bien fournie peut s'ouvrir sur une pastille vide et afficher « aucun produit ».
-  const selected =
-    allLeaves.find((g) => g.slug === subParam) ??
-    allLeaves.find((g) => g.products.length > 0) ??
-    allLeaves[0]
-  const activeTop =
-    tops.find((tp) => tp.children.some((k) => k.slug === selected?.slug)) ??
-    tops.find((tp) => tp.slug === selected?.slug) ?? tops[0]
-  const row2 = activeTop?.children ?? []
-  // Colonnes chromatographie = configurateur (le client décrit sa colonne) au lieu d'un catalogue figé.
+  // Colonnes chromatographie = configurateur (le client decrit sa colonne) au lieu d'un catalogue fige.
   const isColumnConfigurator = category.slug === 'colonnes-chromatographie' && selected?.slug === 'colonnes-chromato'
-
   const isMetrologie = category.slug === 'metrologie'
 
-  // Métrologie, Qualification & validation, Consulting sont des familles de SERVICES :
-  // elles n'auront jamais de produit. Leur afficher « aucun produit publié pour le
-  // moment » les fait passer pour des rubriques inachevées alors que la page porte
-  // déjà sa description et ses sous-catégories. On garde l'appel au devis, qui est
+  // Metrologie, Qualification & validation, Consulting sont des familles de SERVICES :
+  // elles n'auront jamais de produit. Leur afficher « aucun produit publie pour le
+  // moment » les fait passer pour des rubriques inachevees alors que la page porte
+  // deja sa description et ses sous-categories. On garde l'appel au devis, qui est
   // justement le chemin de conversion d'une prestation, et on retire le message.
-  const totalProduits = allLeaves.reduce((n, g) => n + g.products.length, 0)
+  const totalProduits = allLeaves.reduce((n, g) => n + g.count, 0)
   const isServiceCategory = totalProduits === 0 && !isColumnConfigurator
 
   // Donnees structurees : fil d'Ariane + liste des produits reellement affiches.
@@ -194,9 +216,18 @@ export default async function CategoryPage({
       { name: tCommon('home'), path: '/' },
       { name: catName, path: `/${category.slug}` },
     ]),
-    selected && selected.products.length
-      ? await itemListSchema(locale, selected.products.map((x) => ({ name: x.name, slug: x.slug })))
+    products.length
+      ? await itemListSchema(locale, products.map((x) => ({ name: x.name, slug: x.slug })))
       : null,
+  )
+
+  const menu = (
+    <CategorySidebar
+      arbre={arbre}
+      categorieActive={category.slug}
+      feuilleActive={selected?.slug}
+      rubriqueActive={activeTop?.slug}
+    />
   )
 
   return (
@@ -205,9 +236,7 @@ export default async function CategoryPage({
       {/* ── Bandeau de categorie ──────────────────────────────────────────
           Marine, comme l'accueil et le pied de page : la teinte propre a chaque
           categorie servait de lavis a 6 % sur fond blanc — invisible a l'ecran,
-          et le bandeau ne se distinguait pas du reste de la page. La couleur de
-          la categorie reste employee la ou elle se lit : les pastilles de
-          sous-categories. */}
+          et le bandeau ne se distinguait pas du reste de la page. */}
       <section className="bande-sombre">
         <Container>
           <div className="py-8 sm:py-10">
@@ -239,100 +268,66 @@ export default async function CategoryPage({
         </Container>
       </section>
 
-      {/* Sub-categories — level 1 (umbrellas / types) then level 2 (types) */}
-      {tops.length > 1 && (
-        <section className="border-b border-border py-4">
-          <Container>
-            <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              {t('subCategoriesTitle')}
-            </h2>
-            <ul className="flex flex-wrap gap-2">
-              {tops.map((tp) => {
-                const active = tp.slug === activeTop?.slug
-                const target = tp.children.length ? tp.children[0].slug : tp.slug
-                return (
-                  <li key={tp.slug}>
-                    <Link
-                      href={`${withLocale(`/${category.slug}`, locale)}?sub=${target}`}
-                      scroll={false}
-                      className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition ${
-                        active
-                          ? 'border-ink bg-ink text-white'
-                          : 'border-border bg-card hover:border-ink/40 hover:bg-accent/40'
-                      }`}
-                    >
-                      {tp.name}
-                      {/* pas de « 0 » sur les sous-catégories de prestations, vides par nature */}
-                      {tp.count > 0 && (
-                        <span className={active ? 'text-xs text-white/80' : 'text-xs text-muted-foreground'}>
-                          {tp.count}
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-            {row2.length > 0 && (
-              <ul className="mt-3 flex flex-wrap gap-2 border-t border-dashed border-border pt-3">
-                {row2.map((c) => {
-                  const active = !!selected && c.slug === selected.slug
-                  return (
-                    <li key={c.slug}>
-                      <Link
-                        href={`${withLocale(`/${category.slug}`, locale)}?sub=${c.slug}`}
-                        scroll={false}
-                        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition ${
-                          active
-                            ? 'border-ink bg-ink/10 font-semibold text-ink'
-                            : 'border-border bg-card text-muted-foreground hover:border-ink/40 hover:text-foreground'
-                        }`}
-                      >
-                        {c.name}
-                        {c.products.length > 0 && <span className="text-xs opacity-70">{c.products.length}</span>}
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </Container>
-        </section>
-      )}
-
-      {/* Products of the selected type only */}
+      {/* ── Menu lateral + liste, sur le modele de scitekglobal.com ─────────
+          ⚠️ Le menu est rendu DEUX fois : replie sous un `<details>` sur mobile,
+          dans la colonne de gauche a partir de `lg`. Un seul `<details>` ne peut
+          pas etre ferme sur telephone et ouvert sur ordinateur — son contenu
+          replie echappe au CSS. L'arbre ne pese que quelques Ko. */}
       <section className="py-8">
         <Container>
-          <header className="mb-5 flex items-end justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-ink">{t('selection')}</p>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight">{selected ? selected.name : t('productsHeading')}</h2>
-            </div>
-            {selected && !isColumnConfigurator && selected.products.length > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {selected.products.length > 1
-                  ? t('shown', { n: selected.products.length })
-                  : t('shownOne', { n: selected.products.length })}
-              </p>
-            )}
-          </header>
+          <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
+            <aside className="hidden lg:block">
+              <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
+                <SearchBar className="mb-4 bg-card" />
+                <h2 className="bg-cta px-5 py-4 text-lg font-bold text-white">{t('sidebarTitle')}</h2>
+                {menu}
+              </div>
+            </aside>
 
-          {isColumnConfigurator ? (
-            <ColumnConfigurator />
-          ) : !selected || selected.products.length === 0 ? (
-            <div className="rounded-sm border border-dashed border-border bg-muted/30 p-12 text-center">
-              <p className="text-sm text-muted-foreground">{isServiceCategory ? t('serviceOnQuote') : t('noProducts')}</p>
-              <Button asChild className="mt-4" variant="outline">
-                <Link href={withLocale('/devis', locale)}>{t('noProductsCta')}</Link>
-              </Button>
+            <details className="group/menu border border-border bg-card lg:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 bg-cta px-5 py-3.5 font-semibold text-white [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0 truncate">
+                  {t('sidebarTitle')}
+                  {selected && <span className="font-normal text-white/80"> · {selected.name}</span>}
+                </span>
+                <IconChevronDown size={18} className="shrink-0 transition group-open/menu:rotate-180" />
+              </summary>
+              {menu}
+            </details>
+
+            <div className="min-w-0">
+              <header className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-4">
+                <div>
+                  {activeTop && activeTop.slug !== selected?.slug && (
+                    <p className="text-xs font-semibold uppercase tracking-widest text-ink">{activeTop.name}</p>
+                  )}
+                  <h2 className="mt-1 text-2xl font-bold tracking-tight">{selected ? selected.name : t('productsHeading')}</h2>
+                </div>
+                {!isColumnConfigurator && products.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {products.length > 1 ? t('shown', { n: products.length }) : t('shownOne', { n: products.length })}
+                  </p>
+                )}
+              </header>
+
+              {isColumnConfigurator ? (
+                <ColumnConfigurator />
+              ) : products.length === 0 ? (
+                <div className="rounded-sm border border-dashed border-border bg-muted/30 p-12 text-center">
+                  <p className="text-sm text-muted-foreground">{isServiceCategory ? t('serviceOnQuote') : t('noProducts')}</p>
+                  <Button asChild className="mt-4" variant="outline">
+                    <Link href={withLocale('/devis', locale)}>{t('noProductsCta')}</Link>
+                  </Button>
+                </div>
+              ) : (
+                <ul className="space-y-5">
+                  {products.map((p) => (
+                    <li key={p.slug}><ProductRow data={p} locale={locale} /></li>
+                  ))}
+                </ul>
+              )}
             </div>
-          ) : (
-            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {selected.products.map((p) => (
-                <li key={p.slug}><ProductCard data={p} locale={locale} /></li>
-              ))}
-            </ul>
-          )}
+          </div>
         </Container>
       </section>
     </>

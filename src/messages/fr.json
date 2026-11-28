@@ -53,6 +53,7 @@
     "supportLead": "Notre équipe technique vous oriente sur le choix d'un instrument, ses accessoires et sa mise en service."
   },
   "category": {
+    "sidebarTitle": "Catégories de produits",
     "subCategoriesTitle": "Sous-catégories",
     "productsHeading": "Produits disponibles",
     "selection": "Sélection",
@@ -68,6 +69,7 @@
     "productCountLabel": "{n} produit{n, plural, one {} other {s}}"
   },
   "product": {
+    "modelLabel": "Modèle",
     "from": "À partir de",
     "onRequest": "Prix sur demande",
     "shippingNote": "HT · Livraison & installation sur devis",

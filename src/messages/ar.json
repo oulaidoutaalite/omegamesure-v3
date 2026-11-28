@@ -53,6 +53,7 @@
     "supportLead": "يرشدكم فريقنا التقني في اختيار الجهاز وملحقاته وتشغيله."
   },
   "category": {
+    "sidebarTitle": "فئات المنتجات",
     "subCategoriesTitle": "الفئات الفرعية",
     "productsHeading": "المنتجات المتاحة",
     "selection": "اختيار",
@@ -68,6 +69,7 @@
     "productCountLabel": "{n, plural, one {منتج واحد} other {# منتجات}}"
   },
   "product": {
+    "modelLabel": "الطراز",
     "from": "ابتداءً من",
     "onRequest": "السعر عند الطلب",
     "shippingNote": "بدون ضريبة · الشحن والتركيب بعرض سعر منفصل",
