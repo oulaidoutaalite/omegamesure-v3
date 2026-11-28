@@ -31,10 +31,10 @@ export default function Loading() {
 
       <section className="bande-sombre">
         <Container>
-          <div className="py-4 sm:py-5">
-            <div className="h-3 w-32 rounded bg-white/15 motion-safe:animate-pulse" />
-            <div className="mt-2 h-6 w-2/3 max-w-md rounded bg-white/20 motion-safe:animate-pulse sm:h-7" />
-            <div className="mt-2 h-4 w-full max-w-xl rounded bg-white/10 motion-safe:animate-pulse" />
+          <div className="py-3">
+            <div className="h-2.5 w-32 rounded bg-white/15 motion-safe:animate-pulse" />
+            <div className="mt-1.5 h-6 w-2/3 max-w-md rounded bg-white/20 motion-safe:animate-pulse" />
+            <div className="mt-1.5 h-3.5 w-full max-w-xl rounded bg-white/10 motion-safe:animate-pulse" />
           </div>
         </Container>
       </section>

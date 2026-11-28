@@ -242,16 +242,18 @@ export default async function CategoryPage({
           de flottaison sur un ecran portable. */}
       <section className="bande-sombre">
         <Container>
-          <div className="py-4 sm:py-5">
-            <nav className="mb-1.5 text-[12px] text-white/50">
+          <div className="py-3">
+            <nav className="mb-1 text-[11px] text-white/50">
               <Link href={withLocale('/', locale)} className="transition hover:text-white">{tCommon('home')}</Link>
               <span className="mx-1.5">/</span>
               <span className="text-white/80">{catName}</span>
             </nav>
-            <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
               <div className="min-w-0">
-                <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{catName}</h1>
-                {catDesc && <p className="mt-1 max-w-3xl text-sm leading-relaxed text-white/70">{catDesc}</p>}
+                <h1 className="text-lg font-bold tracking-tight text-white sm:text-xl">{catName}</h1>
+                {/* Une seule ligne : le texte entier reste dans la page (referencement)
+                    et s'affiche au survol. */}
+                {catDesc && <p title={catDesc} className="mt-0.5 line-clamp-1 max-w-3xl text-[13px] text-white/65">{catDesc}</p>}
               </div>
               <Button
                 asChild
@@ -263,7 +265,7 @@ export default async function CategoryPage({
               </Button>
             </div>
             {isMetrologie && (
-              <div className="mt-3 inline-flex items-start gap-2.5 border border-white/20 bg-white/5 px-4 py-2.5 text-sm text-white/80">
+              <div className="mt-2 inline-flex items-start gap-2.5 border border-white/20 bg-white/5 px-3 py-1.5 text-[13px] text-white/80">
                 <IconCircleCheck size={16} className="mt-0.5 shrink-0 text-cta-400" />
                 <span dangerouslySetInnerHTML={{ __html: t.raw('metrologyNotice') }} />
               </div>
