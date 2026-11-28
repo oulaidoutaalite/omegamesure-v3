@@ -2,6 +2,7 @@
 
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -141,7 +142,14 @@ export function CategoryCarousel({
       >
         {items.map((it) => (
           <li key={it.href} className="carte-piste">
-            <a href={it.href} className="group carte-lien">
+            {/* ⚠️ `Link` et non `<a>` : un `<a>` rechargeait TOUTE la page au
+                clic (HTML, scripts, en-tete). `Link` ne demande que le contenu
+                de la page cible.
+                ⚠️ `prefetch={false}` : le carrousel defile tout seul et fait
+                entrer en continu de nouvelles cartes a l'ecran. Next
+                prechargerait chacune des 323 — un flot de requetes pour des
+                pages que personne n'ouvrira. Le chargement part au clic. */}
+            <Link href={it.href} prefetch={false} className="group carte-lien">
               <div className="aspect-square bg-white">
                 {/* ⚠️ Pas de `fill` ici. Il fait injecter a Next un style EN LIGNE
                     d'environ 115 octets (`position:absolute;height:100%;...`) sur
@@ -165,7 +173,7 @@ export function CategoryCarousel({
                 <h3 className="carte-titre">{it.name}</h3>
                 <p className="carte-compte">{it.countLabel}</p>
               </div>
-            </a>
+            </Link>
           </li>
         ))}
       </ul>
