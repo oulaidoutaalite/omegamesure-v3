@@ -1,3 +1,4 @@
+import { setRequestLocale } from 'next-intl/server'
 import { type ReactNode } from 'react'
 
 import { CartProvider } from '@/components/public/cart/CartProvider'
@@ -51,6 +52,12 @@ export default async function PublicLayout({
   params: Promise<{ locale: Locale }>
 }) {
   const { locale } = await params
+
+  // ⚠️ Sans cet appel, tout ce qui est sous ce layout bascule en rendu
+  // dynamique. next-intl exige `setRequestLocale` dans CHAQUE layout et page du
+  // segment : la ligne manquait ici, et c'est ce qui vidait
+  // `prerender-manifest.json` et annulait le `revalidate` des pages filles.
+  setRequestLocale(locale)
 
   const [brand, contact, social, items, categories, config] = await Promise.all([
     getBrandConfig(locale),

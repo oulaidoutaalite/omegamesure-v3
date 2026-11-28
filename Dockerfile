@@ -55,6 +55,11 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 
+# ⚠️ `standalone` n'embarque pas `.next/cache`, ou l'ISR ecrit les pages
+# regenerees. Sans ce dossier, Next retombe silencieusement sur un rendu
+# dynamique : le site repart pour un aller-retour vers la base a chaque visite.
+RUN mkdir -p .next/cache && chown -R nextjs:nodejs .next
+
 USER nextjs
 EXPOSE 3000
 ENV PORT=3000

@@ -32,10 +32,18 @@ import { getContactConfig, loadAllConfig, pickConfigText } from '@/lib/site-conf
 // d'aller-retour par vague de requetes, et le carrousel en balaie 323
 // sous-categories avec leurs photos. Resultat mesure : 2,3 a 3,7 s par page.
 //
-// En ISR, la page est rendue une fois puis resservie pendant 5 minutes, et la
-// regeneration se fait en arriere-plan : le visiteur ne l'attend jamais. Une
-// modification faite dans l'admin met donc jusqu'a 5 minutes a apparaitre ici,
-// ce qui est le prix a payer — et reste invisible pour un catalogue.
+// ⚠️ CE `revalidate` EST AUJOURD'HUI SANS EFFET. Le layout racine
+// (src/app/layout.tsx) appelle `headers()` pour poser lang/dir dans le HTML
+// servi, et une API dynamique dans le layout RACINE rend toute l'application
+// dynamique : `prerender-manifest.json` sort vide, aucune page n'est figee.
+// Le retirer imposerait de scinder le layout racine en deux (site / admin),
+// avec un risque pour l'admin et les 404.
+//
+// Le cache est donc fait EN AMONT, par nginx sur le serveur (`proxy_cache omx`,
+// 5 minutes, regeneration en arriere-plan, admin et sessions exclus) : la page
+// sort en ~70 ms au lieu de 2,6 s. Ce `revalidate` reste en place pour le jour
+// ou le layout racine sera scinde ; il prendra alors le relais sans autre
+// changement.
 export const revalidate = 300
 
 function withLocale(path: string, locale: Locale): string {
