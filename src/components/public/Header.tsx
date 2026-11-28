@@ -193,10 +193,13 @@ export function Header({ brand, items, contact }: Props) {
       {/* ── Barre de navigation ───────────────────────────────────────────
           Texte simple entre deux filets, comme « Assortment · Sale · New … »
           chez le modele. Elle colle seule en haut, pour que le contenu ne
-          disparaisse jamais derriere le haut bandeau du logo. */}
+          disparaisse jamais derriere le haut bandeau du logo.
+          ⚠️ Les douze intitules mesurent ~1 430 px meme en 13 px (Poppins est
+          large) : ils ne tiendront jamais sur une ligne sans en cacher. On
+          accepte deux lignes, mais BASSES — 36 px chacune au lieu de 56. */}
       <div className="hidden border-y border-border bg-card lg:sticky lg:top-0 lg:z-40 lg:block">
         <Container>
-          <nav className="flex flex-wrap items-stretch gap-x-2">
+          <nav className="flex flex-wrap items-stretch">
             {links.map((it) => {
               const path = itemPath(it)
               const isActive = pathname === path || (path !== '/' && pathname.startsWith(path))
@@ -207,8 +210,8 @@ export function Header({ brand, items, contact }: Props) {
                   className={cn(
                     // Le filet rouge sous l'onglet actif : il raccroche la barre
                     // a la page sans rien ajouter au survol, et tient dans 3 px.
-                    'relative whitespace-nowrap px-3 py-4 text-[15px] transition',
-                    'after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:transition-colors',
+                    'relative whitespace-nowrap px-2.5 py-2 text-[14px] transition',
+                    'after:absolute after:inset-x-2.5 after:bottom-0 after:h-[2px] after:transition-colors',
                     isActive
                       ? 'font-semibold text-ink after:bg-cta'
                       : 'text-ink-600 after:bg-transparent hover:text-cta hover:after:bg-cta/30',
