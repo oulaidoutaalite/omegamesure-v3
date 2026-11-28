@@ -281,11 +281,11 @@ export default async function CategoryPage({
           replie echappe au CSS. L'arbre ne pese que quelques Ko. */}
       <section className="py-5">
         <Container>
-          <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+          <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
             <aside className="hidden lg:block">
               <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
                 <SearchBar className="mb-3 bg-card" />
-                <h2 className="bg-cta px-4 py-2.5 text-base font-bold text-white">{t('sidebarTitle')}</h2>
+                <h2 className="bg-cta px-3 py-2 text-sm font-bold text-white">{t('sidebarTitle')}</h2>
                 {menu}
               </div>
             </aside>
