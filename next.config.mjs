@@ -87,10 +87,19 @@ const nextConfig = {
       'testo-saveris-2-h2': 'testo-162-h2',
       'testo-saveris-2': 'testo-162-kit-pour-refrigerateurs-kit-pour-la-surveillance-de-la-temperature-au-refrigerateur',
     }
+    const familles = [
+      'equipements-labo', 'equipements-biomedical', 'balances-bascules', 'consommables',
+      'colonnes-chromatographie', 'instruments-mesure', 'capteurs-industriels',
+    ].join('|')
     return [
       // The biomedical category used to live at the placeholder slug /biom.
       // Redirect any old link/bookmark to its real page.
       { source: '/biom', destination: '/equipements-biomedical', permanent: true },
+      // Anciennes adresses de sous-categories (/famille/sous-categorie), longtemps
+      // generees par le carrousel de l'accueil alors qu'aucune route ne leur
+      // correspond : elles menent a la page de la famille ouverte sur ?sub=.
+      { source: `/:famille(${familles})/:sub`, destination: '/:famille?sub=:sub', permanent: true },
+      { source: `/:locale(fr|en|ar)/:famille(${familles})/:sub`, destination: '/:locale/:famille?sub=:sub', permanent: true },
       ...Object.entries(saveris2).flatMap(([ancien, nouveau]) => [
         { source: `/produits/${ancien}`, destination: `/produits/${nouveau}`, permanent: true },
         { source: `/:locale(en|ar)/produits/${ancien}`, destination: `/:locale/produits/${nouveau}`, permanent: true },

@@ -157,7 +157,9 @@ export default async function HomePage({
     const imageUrl = photoLocale(s.products)
     if (!imageUrl) return []
     return [{
-      href: withLocale(`/${s.category.slug}/${s.slug}`, locale),
+      // Les sous-categories s'ouvrent sur la page de la famille avec ?sub= (voir
+      // [slug]/page.tsx) : il n'existe pas de route /famille/sous-categorie.
+      href: `${withLocale(`/${s.category.slug}`, locale)}?sub=${s.slug}`,
       name: nom(s),
       countLabel: t('productCount', { count: s._count.products }),
       imageUrl,
